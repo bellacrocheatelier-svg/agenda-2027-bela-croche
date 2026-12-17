@@ -1,12 +1,11 @@
-
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#687653">
-  <meta name="description" content="Agenda 2027 de encomendas e pronta entrega da Bela Crochê Atelier.">
-  <title>Agenda 2027 | Bela Crochê Atelier</title>
+  <meta name="description" content="Agenda 2027 de encomendas e pronta entrega da Bella Crochê Atelier.">
+  <title>Agenda 2027 | Bella Crochê Atelier</title>
   <link rel="stylesheet" href="styles.css">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -16,12 +15,11 @@
   <div id="app">
     <header class="topbar">
       <div class="brand">
-        <img id="logo" src="logo.png" alt="Bela Crochê Atelier" hidden>
-        <span class="brand-name">Bela Crochê Atelier</span>
+        <img id="logo" src="logo.png" alt="Bella Crochê Atelier">
+        <span class="brand-name">Bella Crochê Atelier</span>
       </div>
       <button id="menu-toggle" aria-label="Abrir menu">☰</button>
     </header>
-
     <nav id="menu" class="menu">
       <a href="#inicio">Início</a>
       <a href="#agenda">Agenda 2027</a>
@@ -29,15 +27,13 @@
       <a href="#encomendas">Solicitar encomenda</a>
       <a href="#administracao">Administradora</a>
     </nav>
-
     <main>
       <section id="inicio" class="hero">
         <p class="eyebrow">FEITO À MÃO COM CARINHO</p>
         <h1>Peças especiais para deixar seu lar ainda mais bonito.</h1>
-        <p>Bem-vinda à agenda de encomendas 2027 da Bela Crochê Atelier.</p>
+        <p>Bem-vinda à agenda de encomendas 2027 da Bella Crochê Atelier.</p>
         <a class="primary-button" href="#agenda">Consultar agenda</a>
       </section>
-
       <section id="agenda" class="section">
         <p class="eyebrow">PLANEJE SUA ENCOMENDA</p>
         <h2>Agenda 2027</h2>
@@ -46,7 +42,6 @@
           <p class="loading">Carregando disponibilidade...</p>
         </div>
       </section>
-
       <section id="pronta-entrega" class="section">
         <p class="eyebrow">PEÇAS DISPONÍVEIS</p>
         <h2>Pronta entrega</h2>
@@ -55,19 +50,15 @@
           <p class="loading">Carregando produtos...</p>
         </div>
       </section>
-
       <section id="encomendas" class="section">
         <p class="eyebrow">VAMOS CRIAR SUA PEÇA?</p>
         <h2>Solicitar encomenda</h2>
         <p>Preencha seus dados para enviar uma solicitação.</p>
-
         <form id="order-form">
           <label for="customer-name">Seu nome</label>
           <input id="customer-name" name="nome" required placeholder="Digite seu nome">
-
           <label for="customer-contact">WhatsApp</label>
           <input id="customer-contact" name="whatsapp" required placeholder="Seu número com DDD">
-
           <label for="piece">Qual peça deseja?</label>
           <select id="piece" name="peca" required>
             <option value="">Selecione uma peça</option>
@@ -76,59 +67,50 @@
             <option value="Jogo de banheiro">Jogo de banheiro</option>
             <option value="Jogo de cozinha">Jogo de cozinha</option>
             <option value="Caminho de mesa">Caminho de mesa</option>
-            <option value="Suplá">Suplá</option>
+            <option value="Sousplat">Sousplat</option>
             <option value="Outros">Outros</option>
           </select>
-
           <div id="other-field" hidden>
             <label for="other-piece">Escreva o nome da peça</label>
             <input id="other-piece" name="outra_peca" placeholder="Qual peça você deseja?">
           </div>
-
           <label for="order-date">Data desejada</label>
           <select id="order-date" name="data" required>
             <option value="">Consulte primeiro a agenda</option>
           </select>
-
           <label for="order-details">Observações</label>
           <textarea id="order-details" name="observacoes" rows="4" placeholder="Conte mais detalhes sobre sua encomenda"></textarea>
-
           <button class="primary-button" type="submit">Enviar solicitação</button>
-          <p class="form-note">Sua solicitação será analisada. A encomenda só será confirmada após a aprovação da atelier.</p>
+          <p class="form-note">Sua solicitação será analisada. A encomenda só será confirmada após a aprovação do ateliê.</p>
           <p id="order-message" role="status"></p>
         </form>
       </section>
-
       <section id="administracao" class="section admin-section">
         <p class="eyebrow">ÁREA RESTRITA</p>
         <h2>Administradora</h2>
         <p>Acesso exclusivo para gerenciar agenda, produtos, reservas e encomendas.</p>
-
         <form id="login-form">
           <label for="admin-email">E-mail</label>
           <input id="admin-email" type="email" required placeholder="Seu e-mail de administrador">
-
           <label for="admin-password">Senha</label>
           <input id="admin-password" type="password" required placeholder="Sua senha">
-
           <button class="primary-button" type="submit">Entrar</button>
           <p id="login-message" role="status"></p>
         </form>
-
         <div id="admin-panel" hidden>
           <h3>Painel administrativo</h3>
           <div id="admin-content"></div>
         </div>
       </section>
     </main>
-
     <footer>
-      <p>Bela Crochê Atelier</p>
+      <p>Bella Crochê Atelier</p>
+      <p>Pinheiro – Maranhão</p>
+      <p><a href="https://wa.me/5598985657553" target="_blank" rel="noopener">WhatsApp: (98) 98565-7553</a></p>
       <p>Feito à mão com carinho ♡</p>
       <small>Agenda de encomendas 2027</small>
     </footer>
   </div>
-
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="app.js"></script>
 </body>
