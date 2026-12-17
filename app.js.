@@ -1,0 +1,578 @@
+
+// ==========================================
+// BELA CROCHÊ ATELIER — AGENDA 2027
+// ==========================================
+
+const SUPABASE_URL = "https://mecgvaaxarseqhjcngbi.supabase.co";
+const SUPABASE_KEY = "sb_publishable_yN8zvSfFY8dF3FmIHKrEgA_IiimLsvM";
+const ADMIN_EMAIL = "bellacrocheatelier@gmail.com";
+
+const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+let usuarioAdmin = null;
+let produtoSelecionado = null;
+
+// Elementos da página
+const agendaList = document.getElementById("agenda-list");
+const productsList = document.getElementById("products-list");
+const orderForm = document.getElementById("order-form");
+const orderMessage = document.getElementById("order-message");
+const loginForm = document.getElementById("login-form");
+const loginMessage = document.getElementById("login-message");
+const adminPanel = document.getElementById("admin-panel");
+const adminContent = document.getElementById("admin-content");
+const pieceSelect = document.getElementById("piece");
+const otherField = document.getElementById("other-field");
+const otherPiece = document.getElementById("other-piece");
+const dateSelect = document.getElementById("order-date");
+
+// Protege textos exibidos na página
+function escapar(valor) {
+  return String(valor ?? "").replace(/[&<>"']/g, caractere => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#039;"
+  })[caractere]);
+}
+
+function mostrarMensagem(elemento, mensagem, erro = false) {
+  if (!elemento) return;
+  elemento.textContent = mensagem;
+  elemento.style.color = erro ? "#a33b32" : "#526b43";
+}
+
+// Menu para celular
+const menuToggle = document.getElementById("menu-toggle");
+const menu = document.getElementById("menu");
+
+if (menuToggle && menu) {
+  menuToggle.addEventListener("click", () => {
+    menu.classList.toggle("open");
+  });
+
+  menu.querySelectorAll("a").forEach(link => {
+    link.addEventListener("click", () => menu.classList.remove("open"));
+  });
+}
+
+// Campo "Outros"
+pieceSelect.addEventListener("change", () => {
+  const outros = pieceSelect.value === "Outros";
+  otherField.hidden = !outros;
+  otherPiece.required = outros;
+});
+
+// Carrega datas disponíveis
+async function carregarAgenda() {
+  agendaList.innerHTML = '<p class="loading">Carregando disponibilidade...</p>';
+  dateSelect.innerHTML = '<option value="">Selecione uma data disponível</option>';
+
+  const { data, error } = await db
+    .from("agenda_slots")
+    .select("id, data, disponivel, observacao")
+    .eq("disponivel", true)
+    .gte("data", "2027-01-01")
+    .lte("data", "2027-12-31")
+    .order("data", { ascending: true });
+
+  if (error) {
+    agendaList.textContent = "Não foi possível carregar a agenda.";
+    return;
+  }
+
+  if (!data || data.length === 0) {
+    agendaList.textContent = "As datas disponíveis serão divulgadas em breve.";
+    return;
+  }
+
+  agendaList.innerHTML = "";
+
+  data.forEach(slot => {
+    const [ano, mes, dia] = slot.data.split("-");
+    const dataFormatada = `${dia}/${mes}/${ano}`;
+
+    const card = document.createElement("div");
+    card.className = "agenda-card";
+    card.innerHTML = `
+      <strong>${dataFormatada}</strong>
+      <span>Disponível para encomendas</span>
+      ${slot.observacao ? `<small>${escapar(slot.observacao)}</small>` : ""}
+    `;
+    agendaList.appendChild(card);
+
+    const option = document.createElement("option");
+    option.value = slot.data;
+    option.textContent = dataFormatada;
+    dateSelect.appendChild(option);
+  });
+}
+
+// Carrega produtos disponíveis
+async function carregarProdutos() {
+  productsList.innerHTML = '<p class="loading">Carregando produtos...</p>';
+
+  const { data, error } = await db
+    .from("produtos")
+    .select("id, nome, descricao, preco, medidas, foto_url")
+    .eq("status", "disponivel")
+    .order("created_at", { ascending: false });
+
+  if (error) {
+    productsList.textContent = "Não foi possível carregar os produtos.";
+    return;
+  }
+
+  if (!data || data.length === 0) {
+    productsList.textContent = "Em breve teremos peças disponíveis por aqui.";
+    return;
+  }
+
+  productsList.innerHTML = "";
+
+  data.forEach(produto => {
+    const card = document.createElement("article");
+    card.className = "product-card";
+
+    const foto = produto.foto_url
+      ? `<img src="${escapar(produto.foto_url)}" alt="${escapar(produto.nome)}" loading="lazy">`
+      : "";
+
+    const preco = produto.preco !== null
+      ? `<p class="product-price">R$ ${Number(produto.preco).toFixed(2).replace(".", ",")}</p>`
+      : "";
+
+    card.innerHTML = `
+      ${foto}
+      <div class="product-info">
+        <h3>${escapar(produto.nome)}</h3>
+        ${produto.descricao ? `<p>${escapar(produto.descricao)}</p>` : ""}
+        ${produto.medidas ? `<p>Medidas: ${escapar(produto.medidas)}</p>` : ""}
+        ${preco}
+        <button type="button" class="primary-button reserve-product">
+          Solicitar reserva
+        </button>
+      </div>
+    `;
+
+    card.querySelector(".reserve-product").addEventListener("click", () => {
+      produtoSelecionado = produto;
+      pieceSelect.value = "Outros";
+      otherField.hidden = false;
+      otherPiece.required = false;
+      otherPiece.value = produto.nome;
+      dateSelect.required = false;
+      mostrarMensagem(orderMessage, "Peça selecionada! Preencha seus dados para solicitar a reserva.");
+      document.getElementById("encomendas").scrollIntoView({ behavior: "smooth" });
+    });
+
+    productsList.appendChild(card);
+  });
+}
+
+// Envio de encomenda ou pedido de reserva
+orderForm.addEventListener("submit", async evento => {
+  evento.preventDefault();
+
+  mostrarMensagem(orderMessage, "Enviando sua solicitação...");
+
+  const nome = document.getElementById("customer-name").value.trim();
+  const contato = document.getElementById("customer-contact").value.trim();
+  const dataDesejada = dateSelect.value || null;
+
+  let nomePeca = pieceSelect.value === "Outros"
+    ? otherPiece.value.trim()
+    : pieceSelect.value;
+
+  if (produtoSelecionado) {
+    nomePeca = produtoSelecionado.nome;
+  }
+
+  if (!nomePeca) {
+    mostrarMensagem(orderMessage, "Informe qual peça deseja.", true);
+    return;
+  }
+
+  if (!produtoSelecionado && !dataDesejada) {
+    mostrarMensagem(orderMessage, "Selecione uma data disponível na agenda.", true);
+    return;
+  }
+
+  const pedido = {
+    nome_cliente: nome,
+    contato: contato,
+    tipo: produtoSelecionado ? "pronta_entrega" : "encomenda",
+    nome_peca: nomePeca,
+    produto_id: produtoSelecionado ? produtoSelecionado.id : null,
+    tamanho: null,
+    cores: null,
+    data_desejada: dataDesejada,
+    observacoes: document.getElementById("order-details").value.trim() || null,
+    status: "pendente"
+  };
+
+  const { error } = await db.from("pedidos").insert([pedido]);
+
+  if (error) {
+    mostrarMensagem(orderMessage, "Não foi possível enviar. Tente novamente.", true);
+    return;
+  }
+
+  orderForm.reset();
+  otherField.hidden = true;
+  otherPiece.required = false;
+  dateSelect.required = true;
+  produtoSelecionado = null;
+
+  mostrarMensagem(
+    orderMessage,
+    "Solicitação enviada com sucesso! Aguarde a aprovação da Bela Crochê Atelier."
+  );
+
+  carregarAgenda();
+  carregarProdutos();
+});
+
+// Login da administradora
+loginForm.addEventListener("submit", async evento => {
+  evento.preventDefault();
+
+  mostrarMensagem(loginMessage, "Verificando acesso...");
+
+  const email = document.getElementById("admin-email").value.trim().toLowerCase();
+  const senha = document.getElementById("admin-password").value;
+
+  if (email !== ADMIN_EMAIL) {
+    mostrarMensagem(loginMessage, "Este e-mail não tem permissão de administradora.", true);
+    return;
+  }
+
+  const { data, error } = await db.auth.signInWithPassword({
+    email,
+    password: senha
+  });
+
+  if (error || !data.user) {
+    mostrarMensagem(loginMessage, "E-mail ou senha incorretos.", true);
+    return;
+  }
+
+  if (data.user.email.toLowerCase() !== ADMIN_EMAIL) {
+    await db.auth.signOut();
+    mostrarMensagem(loginMessage, "Acesso não autorizado.", true);
+    return;
+  }
+
+  usuarioAdmin = data.user;
+  loginForm.hidden = true;
+  adminPanel.hidden = false;
+  mostrarMensagem(loginMessage, "Acesso autorizado!");
+  carregarPainelAdmin();
+});
+
+// Confere se existe uma sessão administrativa válida
+async function conferirSessao() {
+  const { data } = await db.auth.getSession();
+  const usuario = data.session?.user;
+
+  if (usuario && usuario.email?.toLowerCase() === ADMIN_EMAIL) {
+    usuarioAdmin = usuario;
+    loginForm.hidden = true;
+    adminPanel.hidden = false;
+    carregarPainelAdmin();
+  }
+}
+
+// Painel administrativo
+async function carregarPainelAdmin() {
+  if (!usuarioAdmin) return;
+
+  adminContent.innerHTML = `
+    <section class="admin-card">
+      <h3>Gerenciar agenda</h3>
+      <form id="admin-date-form">
+        <label>Data disponível</label>
+        <input type="date" id="new-date" min="2027-01-01" max="2027-12-31" required>
+        <label>Observação (opcional)</label>
+        <input type="text" id="date-note" placeholder="Ex.: poucas vagas">
+        <button class="primary-button" type="submit">Adicionar data</button>
+      </form>
+      <div id="admin-dates"></div>
+    </section>
+
+    <section class="admin-card">
+      <h3>Cadastrar peça para pronta entrega</h3>
+      <form id="admin-product-form">
+        <label>Nome da peça</label>
+        <input id="product-name" required>
+        <label>Descrição</label>
+        <textarea id="product-description" rows="3"></textarea>
+        <label>Preço em reais</label>
+        <input id="product-price" type="number" min="0" step="0.01">
+        <label>Medidas</label>
+        <input id="product-measures">
+        <label>Link da foto</label>
+        <input id="product-photo" type="url" placeholder="https://...">
+        <button class="primary-button" type="submit">Cadastrar peça</button>
+      </form>
+      <div id="admin-products"></div>
+    </section>
+
+    <section class="admin-card">
+      <h3>Pedidos recebidos</h3>
+      <div id="admin-orders">Carregando pedidos...</div>
+    </section>
+
+    <button type="button" id="admin-logout" class="primary-button">Sair da administração</button>
+  `;
+
+  document.getElementById("admin-date-form").addEventListener("submit", adicionarData);
+  document.getElementById("admin-product-form").addEventListener("submit", adicionarProduto);
+  document.getElementById("admin-logout").addEventListener("click", sairAdmin);
+
+  carregarDatasAdmin();
+  carregarProdutosAdmin();
+  carregarPedidosAdmin();
+}
+
+// Adiciona uma data à agenda
+async function adicionarData(evento) {
+  evento.preventDefault();
+
+  const data = document.getElementById("new-date").value;
+  const observacao = document.getElementById("date-note").value.trim() || null;
+
+  const { error } = await db.from("agenda_slots").insert([{
+    data,
+    disponivel: true,
+    observacao
+  }]);
+
+  if (error) {
+    alert("Não foi possível adicionar a data. Verifique se ela já existe.");
+    return;
+  }
+
+  evento.target.reset();
+  await carregarDatasAdmin();
+  await carregarAgenda();
+  alert("Data adicionada à agenda!");
+}
+
+// Lista e permite remover datas
+async function carregarDatasAdmin() {
+  const area = document.getElementById("admin-dates");
+
+  const { data, error } = await db
+    .from("agenda_slots")
+    .select("id, data, disponivel")
+    .gte("data", "2027-01-01")
+    .lte("data", "2027-12-31")
+    .order("data", { ascending: true });
+
+  if (error) {
+    area.textContent = "Não foi possível carregar as datas.";
+    return;
+  }
+
+  area.innerHTML = "<h4>Datas cadastradas</h4>";
+
+  (data || []).forEach(slot => {
+    const linha = document.createElement("p");
+    const [ano, mes, dia] = slot.data.split("-");
+    linha.textContent = `${dia}/${mes}/${ano} — ${slot.disponivel ? "Disponível" : "Indisponível"} `;
+
+    const botao = document.createElement("button");
+    botao.type = "button";
+    botao.textContent = slot.disponivel ? "Fechar data" : "Abrir data";
+    botao.addEventListener("click", () => alterarData(slot.id, !slot.disponivel));
+
+    const excluir = document.createElement("button");
+    excluir.type = "button";
+    excluir.textContent = "Excluir";
+    excluir.addEventListener("click", () => excluirData(slot.id));
+
+    linha.append(botao, excluir);
+    area.appendChild(linha);
+  });
+}
+
+async function alterarData(id, disponivel) {
+  const { error } = await db.from("agenda_slots").update({ disponivel }).eq("id", id);
+
+  if (error) {
+    alert("Não foi possível atualizar a data.");
+    return;
+  }
+
+  await carregarDatasAdmin();
+  await carregarAgenda();
+}
+
+async function excluirData(id) {
+  if (!confirm("Deseja excluir esta data da agenda?")) return;
+
+  const { error } = await db.from("agenda_slots").delete().eq("id", id);
+
+  if (error) {
+    alert("Não foi possível excluir a data.");
+    return;
+  }
+
+  await carregarDatasAdmin();
+  await carregarAgenda();
+}
+
+// Cadastra produto
+async function adicionarProduto(evento) {
+  evento.preventDefault();
+
+  const precoTexto = document.getElementById("product-price").value;
+
+  const produto = {
+    nome: document.getElementById("product-name").value.trim(),
+    descricao: document.getElementById("product-description").value.trim() || null,
+    preco: precoTexto === "" ? null : Number(precoTexto),
+    medidas: document.getElementById("product-measures").value.trim() || null,
+    foto_url: document.getElementById("product-photo").value.trim() || null,
+    status: "disponivel"
+  };
+
+  const { error } = await db.from("produtos").insert([produto]);
+
+  if (error) {
+    alert("Não foi possível cadastrar a peça.");
+    return;
+  }
+
+  evento.target.reset();
+  await carregarProdutosAdmin();
+  await carregarProdutos();
+  alert("Peça cadastrada com sucesso!");
+}
+
+// Lista e permite retirar produtos da vitrine
+async function carregarProdutosAdmin() {
+  const area = document.getElementById("admin-products");
+
+  const { data, error } = await db
+    .from("produtos")
+    .select("id, nome, status")
+    .order("created_at", { ascending: false });
+
+  if (error) {
+    area.textContent = "Não foi possível carregar os produtos.";
+    return;
+  }
+
+  area.innerHTML = "<h4>Peças cadastradas</h4>";
+
+  (data || []).forEach(produto => {
+    const linha = document.createElement("p");
+    linha.textContent = `${produto.nome} — ${produto.status} `;
+
+    const botao = document.createElement("button");
+    botao.type = "button";
+    botao.textContent = produto.status === "disponivel" ? "Marcar como vendido" : "Disponibilizar";
+    botao.addEventListener("click", () => alterarProduto(produto.id,
+      produto.status === "disponivel" ? "vendido" : "disponivel"
+    ));
+
+    linha.appendChild(botao);
+    area.appendChild(linha);
+  });
+}
+
+async function alterarProduto(id, status) {
+  const { error } = await db.from("produtos").update({ status }).eq("id", id);
+
+  if (error) {
+    alert("Não foi possível atualizar o produto.");
+    return;
+  }
+
+  await carregarProdutosAdmin();
+  await carregarProdutos();
+}
+
+// Lista pedidos e permite aprovar ou recusar
+async function carregarPedidosAdmin() {
+  const area = document.getElementById("admin-orders");
+
+  const { data, error } = await db
+    .from("pedidos")
+    .select("*")
+    .order("created_at", { ascending: false });
+
+  if (error) {
+    area.textContent = "Não foi possível carregar os pedidos.";
+    return;
+  }
+
+  if (!data || data.length === 0) {
+    area.textContent = "Ainda não há solicitações.";
+    return;
+  }
+
+  area.innerHTML = "";
+
+  data.forEach(pedido => {
+    const card = document.createElement("article");
+    card.className = "admin-order";
+
+    const dataPedido = pedido.data_desejada
+      ? pedido.data_desejada.split("-").reverse().join("/")
+      : "Não informada";
+
+    card.innerHTML = `
+      <h4>${escapar(pedido.nome_cliente)} — ${escapar(pedido.nome_peca)}</h4>
+      <p>Contato: ${escapar(pedido.contato)}</p>
+      <p>Tipo: ${escapar(pedido.tipo)}</p>
+      <p>Data desejada: ${dataPedido}</p>
+      <p>Observações: ${escapar(pedido.observacoes || "Nenhuma")}</p>
+      <p>Status: <strong>${escapar(pedido.status)}</strong></p>
+    `;
+
+    if (pedido.status === "pendente") {
+      const aprovar = document.createElement("button");
+      aprovar.type = "button";
+      aprovar.textContent = "Aprovar";
+      aprovar.addEventListener("click", () => atualizarPedido(pedido.id, "aprovado"));
+
+      const recusar = document.createElement("button");
+      recusar.type = "button";
+      recusar.textContent = "Recusar";
+      recusar.addEventListener("click", () => atualizarPedido(pedido.id, "recusado"));
+
+      card.append(aprovar, recusar);
+    }
+
+    area.appendChild(card);
+  });
+}
+
+async function atualizarPedido(id, status) {
+  const { error } = await db.from("pedidos").update({ status }).eq("id", id);
+
+  if (error) {
+    alert("Não foi possível atualizar o pedido.");
+    return;
+  }
+
+  carregarPedidosAdmin();
+}
+
+async function sairAdmin() {
+  await db.auth.signOut();
+  usuarioAdmin = null;
+  adminPanel.hidden = true;
+  loginForm.hidden = false;
+  loginForm.reset();
+  mostrarMensagem(loginMessage, "Você saiu da administração.");
+}
+
+// Inicialização
+carregarAgenda();
+carregarProdutos();
+conferirSessao();
